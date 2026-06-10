@@ -60,8 +60,10 @@ for(i.p in 1:nrow(parameters)){
   spread.val <- parameters[i.p,]$spread.val
   thresh.disp.factor <- parameters[i.p,]$thresh.disp.factor
   time.steps <- parameters[i.p,]$time.steps
-  min.tr <- quantile(eu.links$predicted, probs = c(parameters[i.p,]$min.tr.quantile), na.rm = TRUE)[[1]]
-  max.dist <- quantile(distances, probs = c(parameters[i.p,]$max.dist.quantile), na.rm = TRUE)[[1]]
+  min.tr <- quantile(traffic,
+                     probs = c(parameters[i.p,]$min.tr.quantile), na.rm = TRUE)[[1]]
+  max.dist <- quantile(distances, 
+                       probs = c(parameters[i.p,]$max.dist.quantile), na.rm = TRUE)[[1]]
   gbm.r.inv <- get(parameters[i.p,]$transformation)
   
   

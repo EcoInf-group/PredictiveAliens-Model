@@ -235,6 +235,7 @@ plot(ref.p[, 1],
 eu.links <- st_read("data/traffic data/1031.1165ua.GHS.800km.gpkg", # this is a shapefile with all least-cost paths (i.e. open street map routes) between all pairs of urban areas
                     layer = "1031.1165ua.GHS.800km.exp.predict.w.original.data")
 distances <- eu.links$length
+traffic <- eu.links$predicted
 eu.links$link.id <- 1:nrow(eu.links) # paths need an ID for easier use later
 eu.links <- eu.links %>%
   rename(o.ID = start.ID)
@@ -959,7 +960,7 @@ eu.links <- st_read("data/traffic data/1031.1165ua.GHS.800km.gpkg", # this is a 
                     layer = "1031.1165ua.GHS.800km.exp.predict.w.original.data")
 
 distances <- eu.links$length
-
+traffic <- eu.links$predicted
 eu.links$link.id <- 1:nrow(eu.links) # paths need an ID for easier use later
 eu.links <- eu.links %>%
   rename(o.ID = start.ID)
@@ -1384,6 +1385,7 @@ plot(myo.coy.xy[, 1],
 eu.links <- st_read("data/traffic data/1031.1165ua.GHS.800km.gpkg", # this is a shapefile with all least-cost paths (i.e. open street map routes) between all pairs of urban areas
                     layer = "1031.1165ua.GHS.800km.exp.predict.w.original.data")
 distances <- eu.links$length
+traffic <- eu.links$predicted
 eu.links$link.id <- 1:nrow(eu.links) # paths need an ID for easier use later
 eu.links <- eu.links %>%
   rename(o.ID = start.ID)
