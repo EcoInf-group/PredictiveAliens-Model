@@ -16,7 +16,7 @@ gc()
 
 
 start.time <- Sys.time()
-for(i.p in 164:nrow(parameters)){
+for(i.p in 1:nrow(parameters)){
   print(paste("i.p:", i.p))
   spread.val <- parameters[i.p,]$spread.val
   thresh.disp.factor <- parameters[i.p,]$thresh.disp.factor
@@ -72,7 +72,7 @@ for(i.p in 164:nrow(parameters)){
   }
   if(i.p %in% c(seq(1,nrow(parameters), 1), nrow(parameters))) {
     write.csv(optim.output, 
-              "data/simulation output/senecio inaequidens/temporal.parameter.estimation.net.spread.TRUE.cont.csv",
+              "data/simulation output/senecio inaequidens/temporal.parameter.estimation.net.spread.TRUE.no.traffic.in.res.raster.csv",
               row.names = FALSE)
   }
 }
@@ -150,7 +150,7 @@ for(i.p in 1:nrow(parameters)){
   }
   if(i.p %in% c(seq(1,nrow(parameters), 10), nrow(parameters))) {
     write.csv(optim.output, 
-              "data/simulation output/senecio inaequidens/temporal.parameter.estimation.net.spread.FALSE.csv",
+              "data/simulation output/senecio inaequidens/temporal.parameter.estimation.net.spread.FALSE.no.traffic.csv",
               row.names = FALSE)
   }
 }

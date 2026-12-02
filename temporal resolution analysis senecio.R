@@ -1,8 +1,26 @@
 library(dplyr)
+setwd("C:/Users/JLU-SU/Nextcloud/Predictive Aliens/")
 net <- read.csv("data/simulation output/senecio inaequidens/temporal.parameter.estimation.net.spread.TRUE.csv")
-no.net <- read.csv("data/simulation output/senecio inaequidens/temporal.parameter.estimation.net.spread.FALSE.csv")
+net.c <- read.csv("data/simulation output/senecio inaequidens/temporal.parameter.estimation.net.spread.TRUE.cont.csv")
+net.data <- rbind(net, 
+             net.c)
+net.data$traffic <- "no"
 
-all.data <- rbind(net, no.net)
+net.no.traffic <- read.csv("data/simulation output/senecio inaequidens/temporal.parameter.estimation.net.spread.TRUE.no.traffic.in.res.raster.csv")
+net.no.traffic$traffic <- "yes"
+
+net.data <- rbind(net.data, net.no.traffic)
+no.network.data <- read.csv("data/simulation output/senecio inaequidens/temporal.parameter.estimation.net.spread.FALSE.csv")
+no.network.data$traffic <- "yes"
+no.net.no.traffic.data <- read.csv("data/simulation output/senecio inaequidens/temporal.parameter.estimation.net.spread.FALSE.no.traffic.csv")
+no.net.no.traffic.data$traffic <- "no"
+
+no.network.data <- rbind(no.network.data,
+                no.net.no.traffic.data)
+
+
+all.data <- rbind(net.data,
+                  no.network.data)
 names(all.data)
 all.data <- all.data[, -c(4,7,8,9,10,11,14)]
 
@@ -16,14 +34,15 @@ n.runs <- nrow(all.data)/n.time.steps
 boxplot(F.ref.2009 ~ net.spread, data = all.data)
 
 par(mfrow = c(1,2))
-plot(F.ref.2009 ~ time.step, all.data,
+plot(F.ref.2009 ~ time.step, 
+     all.data,
      ylim = c(0,0.7),
-     xlim = c(0,n.time.steps))
+     xlim = c(0, n.time.steps))
 
-net <- all.data %>% 
-  dplyr::filter(net.spread == TRUE)
-no.net <- all.data %>% 
-  dplyr::filter(net.spread == FALSE)
+# net <- all.data %>% 
+#   dplyr::filter(net.spread == TRUE)
+# no.net <- all.data %>% 
+#   dplyr::filter(net.spread == FALSE)
 
 # x11(title = "net")
 # plot(net)
@@ -66,6 +85,10 @@ no.net <- all.data %>%
 
 
 # network not allowed ====
+no.net <- all.data %>%
+  dplyr::filter(net.spread == FALSE) %>%
+  dplyr::filter(traffic == "yes")
+
 for(n.r in 1:(nrow(no.net)/n.time.steps)) {
   if(n.r == 1){
     r.id <- paste(rep(paste0("run.", n.r), n.time.steps))
@@ -123,7 +146,7 @@ plot(x = mean(summary.output$F.ref.1989.ts),
      lwd = 2,
      ylim = c(0,.7),
      xlim = c(0,n.time.steps),
-     main = "without network",
+     main = "without network, with traffic",
      ylab = "F-score",
      xlab = "time.step")
 lines(x = c(mean(summary.output$F.ref.1989.ts) - sd(summary.output$F.ref.1989.ts),
@@ -192,6 +215,10 @@ lines(x = c(x = mean(summary.output$F.ref.1989.ts),
 
 
 # network allowed ====
+net <- all.data %>%
+  dplyr::filter(net.spread == TRUE) %>%
+  dplyr::filter(traffic == "yes")
+
 for(n.r in 1:(nrow(net)/n.time.steps)) {
   if(n.r == 1){
     r.id <- paste(rep(paste0("run.", n.r), n.time.steps))

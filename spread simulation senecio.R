@@ -98,7 +98,7 @@ names(ref.dist.r) <- c("ref.1989", "ref.1999", "ref.2009")
 ### read SDM map & make resistance raster for gridprocess::rawpsread() ---------
 sdm <- ref.raster 
 
-# presence of waterbodies, binary, resampled to 0 - 1:
+# traffic volume added:
 traffic.r <- rast("data/traffic data/eu.traffic.volume.raster.german.glm.predict.complete.tiff") %>%
   project(ref.raster) %>%
   resample(ref.raster)%>%
