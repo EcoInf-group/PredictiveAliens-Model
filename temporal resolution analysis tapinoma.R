@@ -1,6 +1,6 @@
 library(dplyr)
 # all.data <- read.csv("C:/Users/phili/Nextcloud/Predictive Aliens/data/simulation output/tapinoma magnum/temporal.parameter.estimation.csv")
-all.data <- read.csv("C:/Users/JLU-SU/Nextcloud/Predictive Aliens/data/simulation output/tapinoma magnum/temporal.parameter.estimation.ua.suit.mask.0.35.raster.aggregated.by.10.csv")
+all.data <- read.csv("C:/Users/JLU-SU/Nextcloud/Predictive Aliens/data/simulation output/tapinoma magnum/temporal.parameter.estimation.csv")
 all.data <- rename(all.data,
                    F.2013.150km.radius = F.2013.10km.150km.radius)
 all.data <- rename(all.data,
@@ -9,14 +9,14 @@ all.data <- rename(all.data,
                    F.2025.150km.radius = F.2025.10km.150km.radius)
 
 crit.F <- .975
-n.time.steps <- 60
-n.runs <- 108
+n.time.steps <- 20
+n.runs <- nrow(all.data) / n.time.steps
 
 boxplot(F.2025.150km.radius ~ net.spread, data = all.data)
 
 par(mfrow = c(1,2))
 plot(F.2025.150km.radius ~ time.step, all.data,
-     ylim = c(0,0.3),
+     ylim = c(0,1),
      xlim = c(0,n.time.steps))
 
 net <- all.data %>% 
@@ -26,12 +26,12 @@ no.net <- all.data %>%
 
 plot(F.2025.150km.radius ~ time.step, 
      data = no.net, 
-     ylim = c(0,0.3),
+     ylim = c(0,1),
      xlim = c(0,n.time.steps),
      col = "green")
 points(F.2025.150km.radius ~ time.step, 
      data = net, 
-     ylim = c(0,0.3),
+     ylim = c(0,1),
      xlim = c(0,n.time.steps),
       col = "orange")
 
@@ -98,7 +98,7 @@ plot(x = mean(summary.output$F.2013.10km.ts),
      col = "#332288",
      pch = 19,
      lwd = 2,
-     ylim = c(0,.2),
+     ylim = c(0,1),
      xlim = c(0,n.time.steps + 10),
      main = "without network",
      ylab = "F-score",
@@ -173,7 +173,7 @@ plot(x = mean(summary.output$F.2013.150km.radius.ts),
      col = "#88CCEE",
      pch = 19,
      lwd = 2,
-     ylim = c(0,.2),
+     ylim = c(0,1),
      xlim = c(0,n.time.steps + 10),
      main = "without network",
      ylab = "F-score",

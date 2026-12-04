@@ -94,7 +94,7 @@ gc()
 
 
 start.time <- Sys.time()
-for(i.p in 1:nrow(parameters)){
+for(i.p in 241:nrow(parameters)){
   print(paste("i.p:", i.p))
   spread.val <- parameters[i.p,]$spread.val
   thresh.disp.factor <- parameters[i.p,]$thresh.disp.factor

@@ -87,7 +87,7 @@ plot(F.ref.2009 ~ time.step,
 # network not allowed ====
 no.net <- all.data %>%
   dplyr::filter(net.spread == FALSE) %>%
-  dplyr::filter(traffic == "yes")
+  dplyr::filter(traffic == "no")
 
 for(n.r in 1:(nrow(no.net)/n.time.steps)) {
   if(n.r == 1){
@@ -146,7 +146,7 @@ plot(x = mean(summary.output$F.ref.1989.ts),
      lwd = 2,
      ylim = c(0,.7),
      xlim = c(0,n.time.steps),
-     main = "without network, with traffic",
+     main = "without network, without traffic",
      ylab = "F-score",
      xlab = "time.step")
 lines(x = c(mean(summary.output$F.ref.1989.ts) - sd(summary.output$F.ref.1989.ts),
@@ -217,7 +217,7 @@ lines(x = c(x = mean(summary.output$F.ref.1989.ts),
 # network allowed ====
 net <- all.data %>%
   dplyr::filter(net.spread == TRUE) %>%
-  dplyr::filter(traffic == "yes")
+  dplyr::filter(traffic == "no")
 
 for(n.r in 1:(nrow(net)/n.time.steps)) {
   if(n.r == 1){
@@ -275,9 +275,9 @@ plot(x = mean(summary.output$F.ref.1989.ts),
      col = "#332288",
      pch = 19,
      lwd = 2,
-     ylim = c(0,.7),
+     ylim = c(0,.9),
      xlim = c(0,n.time.steps),
-     main = "with network",
+     main = "with network, without traffic",
      ylab = "F-score",
      xlab = "time.step")
 lines(x = c(mean(summary.output$F.ref.1989.ts) - sd(summary.output$F.ref.1989.ts),
@@ -388,3 +388,4 @@ ggplot(net.summary, aes(x = as.factor(max.dist.quantile), y = F.ref.2009.F, fill
   theme_minimal() +
   labs(title = "Verteilung der Response pro Gruppe",
        subtitle = "Visualisierung der Gruppenunterschiede")
+

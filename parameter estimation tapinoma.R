@@ -24,7 +24,7 @@ parameters <- tidyr::crossing(
 gc()
 
 start.time <- Sys.time()
-for(i.p in 199:nrow(parameters)){
+for(i.p in 255:nrow(parameters)){
   print(paste("i.p:", i.p))
   spread.val <- parameters[i.p,]$spread.val
   thresh.disp.factor <- parameters[i.p,]$thresh.disp.factor
@@ -56,7 +56,6 @@ for(i.p in 199:nrow(parameters)){
     sample.nodes.from.raster = TRUE,
     
     unsuitability.mask = mask,
-    #acc.vect = acc.vect,
     min.tr = min.tr,
     max.dist = max.dist,
     
@@ -92,7 +91,3 @@ for(i.p in 199:nrow(parameters)){
 
 finish <- Sys.time()
 finish - start.time
-
-#write.csv(optim.output, 
-#          "C:/Users/JLU-SU/Nextcloud/Predictive Aliens/data/simulation output/tapinoma magnum/more.even.more.optim.output.net.spread.TRUE.csv",
-#          row.names = FALSE)

@@ -194,7 +194,7 @@ eu.links <- st_drop_geometry(eu.links) # geometries not needed for use in the di
 
 spread.val <- 2000 # used in gridprocess::rawspread within par.dispersal()
 thresh.disp.factor <- 0.2 # spread.val * thresh.disp.factor. defines "how much" a cell must be reached from surrounding cells to be occupied.
-time.steps <- 35 # number of iterations to be run.
+time.steps <- 3 # number of iterations to be run.
 agg.acc.fact <- 1 # factor by which the output is aggregated.
 
 min.tr = quantile(eu.links$predicted, probs = 0.01, na.rm = TRUE)[[1]]
@@ -213,8 +213,8 @@ out <- par.dispersal(
   time.steps = time.steps,
   dist.ini = sen.ini,
   ini.nodes = ini.nodes,
-  gbm.r.inv = get("power.1.5"),
-  name.gbm.r.inv = "power.1.5",
+  gbm.r.inv = get("power.2"),
+  name.gbm.r.inv = "power.2",
   
   ref.raster = ref.raster,
   result.r = ref.raster,
