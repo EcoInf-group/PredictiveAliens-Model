@@ -23,6 +23,9 @@ source("C:/Users/JLU-SU/Nextcloud/Predictive Aliens/code/PredictiveAliens-Model_
 
 # st_erase():
 source("C:/Users/JLU-SU/Nextcloud/Predictive Aliens/code/PredictiveAliens-Model_git/[function] st_erase.R")
+
+source("code/PredictiveAliens-Model_git/[function] parallel dispersal function v2.R") 
+traffic.m.exp <- readRDS("data/traffic data/all.traffic.matrix.exp.RDS")
 #
 #
 #

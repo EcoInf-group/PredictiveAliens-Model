@@ -24,6 +24,9 @@ source("code/PredictiveAliens-Model_git/[function] remove duplicated occurrence 
 # st_erase():
 source("code/PredictiveAliens-Model_git/[function] st_erase.R")
 
+source("code/PredictiveAliens-Model_git/[function] parallel dispersal function v2.R") 
+traffic.m.exp <- readRDS("data/traffic data/all.traffic.matrix.exp.RDS")
+
 #
 #
 #
@@ -31,7 +34,7 @@ source("code/PredictiveAliens-Model_git/[function] st_erase.R")
 #
 # SENECIO INAEQUIDENS ----------------------------------------------------------
 # define inputs needed for function:
-mask.thresh = 300
+mask.thresh = 200
 
 ## data preparation ------------------------------------------------------------
 ### geographic reference -------------------------------------------------------
@@ -113,7 +116,7 @@ res.sdm <- ref.raster
 res.m <- make.res.raster(input.r = ref.raster, # which raster should be converted?
                          aggregation = 1, #gbm.r is already aggregated!
                          suitability.threshold = mask.thresh, # habitat suitability threshold for establishment.
-                         conversion = c(1,1.5,2), # conversion exponents.
+                         conversion = c(1,1.5,2,3,4,5), # conversion exponents.
                          min.res = 1, # minimum value of scale of resistance
                          max.res = 1000 # maximum value of scale of resistance. here: scale is 1 to 1000.
                          )
@@ -192,20 +195,20 @@ eu.links <- st_drop_geometry(eu.links) # geometries not needed for use in the di
 #
 #
 
-spread.val <- 2000 # used in gridprocess::rawspread within par.dispersal()
-thresh.disp.factor <- 0.2 # spread.val * thresh.disp.factor. defines "how much" a cell must be reached from surrounding cells to be occupied.
-time.steps <- 3 # number of iterations to be run.
+spread.val <- 1000 # used in gridprocess::rawspread within par.dispersal()
+thresh.disp.factor <- 0.6 # spread.val * thresh.disp.factor. defines "how much" a cell must be reached from surrounding cells to be occupied.
+time.steps <- 5 # number of iterations to be run.
 agg.acc.fact <- 1 # factor by which the output is aggregated.
 
-min.tr = quantile(eu.links$predicted, probs = 0.01, na.rm = TRUE)[[1]]
-max.dist <- quantile(distances, probs = 0.5, na.rm = TRUE)
+min.tr = quantile(eu.links$predicted, probs = 0.05, na.rm = TRUE)[[1]]
+max.dist <- quantile(distances, probs = 0.95, na.rm = TRUE)
 
 ext(ref.dist.r) == ext(ref.raster)
 
 values(ref.raster) <- 0
 
 ## run function ----------------------------------------------------------------
-out <- par.dispersal(
+out.v1 <- par.dispersal(
   land.spread = TRUE,
   net.spread = TRUE,
   spread.val = spread.val,
@@ -213,8 +216,8 @@ out <- par.dispersal(
   time.steps = time.steps,
   dist.ini = sen.ini,
   ini.nodes = ini.nodes,
-  gbm.r.inv = get("power.2"),
-  name.gbm.r.inv = "power.2",
+  gbm.r.inv = get("power.3"),
+  name.gbm.r.inv = "power.3",
   
   ref.raster = ref.raster,
   result.r = ref.raster,
@@ -262,3 +265,99 @@ plot(ref.dist.r[[nlyr(ref.dist.r)]],
 out[[3]]
 
 # plot(out[[4]], background = "darkgrey")
+
+
+# with version 2 ====
+
+spread.val <- 800 # used in gridprocess::rawspread within par.dispersal()
+thresh.disp.factor <- 0.2 # spread.val * thresh.disp.factor. defines "how much" a cell must be reached from surrounding cells to be occupied.
+time.steps <- 80 # number of iterations to be run.
+agg.acc.fact <- 1 # factor by which the output is aggregated.
+
+min.tr = quantile(eu.links$predicted, probs = 0.05, na.rm = TRUE)[[1]]
+max.dist <- quantile(distances, probs = 0.95, na.rm = TRUE)
+
+ext(ref.dist.r) == ext(ref.raster)
+
+values(ref.raster) <- 0
+
+out.v2 <- par.dispersal.v2(
+  land.spread = TRUE,
+  net.spread = TRUE,
+  spread.val = spread.val,
+  thresh.disp.factor = thresh.disp.factor, 
+  time.steps = time.steps,
+  dist.ini = sen.ini,
+  ini.nodes = ini.nodes,
+  gbm.r.inv = get("power.1"),
+  name.gbm.r.inv = "power.1",
+  
+  ref.raster = ref.raster,
+  result.r = ref.raster,
+  ref.dist.r = ref.dist.r,
+  
+  propagule.pressure.threshold = 0.5,
+  decay = 0.5, 
+  traffic.m = traffic.m.exp,
+  
+  plot.result = TRUE, 
+  sample.nodes.from.raster = TRUE,
+  unsuitability.mask = mask,
+  min.tr = min.tr,
+  max.dist = max.dist,
+  cores = 3
+)
+
+
+
+out.v2[[4]] <- out.v2[[4]] %>%
+  mask(empty.r)
+# 
+out.v2[[1]] <- mask(out.v2[[1]], empty.r)
+
+# x11()
+par(mfrow = c(2,2))
+
+plot(ini.dist.r, 
+     main = "initial distribution", 
+     background = "darkgrey")
+plot(out.v2[[1]], 
+     main = paste(
+       "s.v =", spread.val, ";",
+       "t.s =", time.steps, ";",
+       "\nt.d.f =", thresh.disp.factor, ";",
+       "transformation ^5"), 
+     background = "darkgrey")
+plot(out.v2[[1]], 
+     main = paste(
+       "s.v =", spread.val, ";",
+       "t.s =", time.steps, ";",
+       "\nt.d.f =", thresh.disp.factor, ";",
+       "ini.points = green ;",
+       "\nreached ua (sim.) = red"), 
+     background = "darkgrey")
+plot(sen.ini, add = TRUE, col = "darkgreen", pch = 19) # starting points
+plot(dplyr::filter(nodes, ID %in% out.v2[[2]])[,1], add = TRUE, col = "red", pch = 19) # reached ua
+plot(ref.dist.r[[nlyr(ref.dist.r)]], 
+     main = "final reference distribution", 
+     background = "darkgrey")
+out.v2[[3]]
+
+# plot(out.v2[[4]], background = "darkgrey")
+
+par(mfrow = c(1,1))
+plot(ini.dist.r,  
+     background = "darkgrey",
+     pax = list(retro = TRUE,
+                cex.axis = 2),
+     legend = FALSE)
+plot(out.v2[[1]], 
+     background = "darkgrey",
+     pax = list(retro = TRUE,
+                cex.axis = 2),
+     legend = FALSE)
+plot(ref.dist.r[[nlyr(ref.dist.r)]], 
+     background = "darkgrey",
+     pax = list(retro = TRUE,
+                cex.axis = 2),
+     legend = FALSE)
