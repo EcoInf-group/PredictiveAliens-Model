@@ -26,6 +26,7 @@ source("C:/Users/JLU-SU/Nextcloud/Predictive Aliens/code/PredictiveAliens-Model_
 
 source("code/PredictiveAliens-Model_git/[function] parallel dispersal function v2.R") 
 traffic.m.exp <- readRDS("data/traffic data/all.traffic.matrix.exp.RDS")
+
 #
 #
 #
@@ -42,11 +43,12 @@ e <- ext(c(
   54
 ))
 
-mask.thresh = 500
+mask.thresh = 550
 
 ref.raster <- rast("C:/Users/JLU-SU/Nextcloud/Predictive Aliens/data/simulation input data/tapinoma magnum/tap.mag.biomod.ensemble.tif") |>
   mean(na.rm = TRUE)
 
+sdm <- ref.raster
 names(ref.raster) <- "layer"
 
 ref.raster <- crop(ref.raster, e)
@@ -421,18 +423,20 @@ add.nodes <- add.nodes %>%
   dplyr::filter(is.occupied > 0)
 ini.nodes <- unique(c(ini.nodes$ID, add.nodes$ID))
 
+traffic.m.exp <- readRDS("data/traffic data/all.traffic.matrix.exp.RDS")
+
 agg.acc.fact <-  1 # how much should the result and reference raster be aggregated to calculate the accuracy?
 acc.vect <- st_union(st_buffer(comp[, 1], 300000)) #acc.vect = accuracy vector, in meter, inside this area, accuracy is calculated.
 ext(ref.dist.r) == ext(empty.r) # check if data match.
 
-spread.val <- 1100 # budget for spread used in gridprocess::rawspread()
-thresh.disp.factor <- .5 # threshold which has to be reached in a cell to be treated as occupied/presence
-time.steps <- 10 # how many consecutive iterations?
-q.tr <- .5
+spread.val <- 1500 # budget for spread used in gridprocess::rawspread()
+thresh.disp.factor <- .2 # threshold which has to be reached in a cell to be treated as occupied/presence
+time.steps <- 50 # how many consecutive iterations?
+q.tr <- .4
 min.tr <- quantile(traffic,
                    probs = c(q.tr), na.rm = TRUE)[[1]] # probs defines which quantile of the traffic volumes is used as minimum traffic value that filter or paths which are used in the traffic network.
 #min.tr <- 0.3288
-q.dist <- 1
+q.dist <- .85
 max.dist <- quantile(distances, 
                      probs = c(q.dist), 
                      na.rm = TRUE)[[1]] # paths in the network longer than this will not be used, in meter.
@@ -445,7 +449,7 @@ max.dist <- quantile(distances,
 #
 #
 ## run function ----------------------------------------------------------------
-out <- par.dispersal(
+out <- par.dispersal.v2(
   land.spread = TRUE,
   net.spread = TRUE,
   
@@ -456,17 +460,20 @@ out <- par.dispersal(
   
   ref.raster = empty.r,
   result.r = empty.r,
-  gbm.r.inv = get("power.1.5"),
-  name.gbm.r.inv = "power.1.5",
+  gbm.r.inv = get("power.3"),
+  name.gbm.r.inv = "power.3",
   
   time.steps = time.steps,
   ref.dist.r = ref.dist.r,
   
   sample.nodes.from.raster = TRUE,
-  
-  unsuitability.mask = mask,
   min.tr = min.tr,
   max.dist = max.dist,
+  
+  unsuitability.mask = mask, 
+  traffic.m = traffic.m.exp, 
+  propagule.pressure.threshold = 900,
+  decay = .01,
   
   plot.result = TRUE,
   cores = 15
@@ -498,27 +505,18 @@ plot(out[[1]],
        "\nreached ua (sim.) = red"), 
      background = "darkgrey")
 plot(tap.mag.ini, add = TRUE, col = "green") # starting points
-plot(dplyr::filter(nodes, ID %in% c(out[[2]])), add = TRUE, col = "red")
+plot(dplyr::filter(nodes, ID %in% c(out[[2]])), add = TRUE, col = "red", pch = 19)
 plot(ref.dist.r[[3]],
      main = "final reference distribution",
      background = "darkgrey")
 
-save.1 <- out
-#
-#
-#
-#
-# plot result on map ====
+plot(out[[4]][[50]])
+
+
 empty.sdm <- ref.dist.r[[1]]
 empty.sdm[!is.na(empty.sdm)] <- 0
 empty.sdm[is.na(empty.sdm)] <- 0
 empty.sdm <- mask(empty.sdm, vect(gadm.0))
-
-# area.mask <- terra::rast("data/environmental data/wc2.1_30s_elev/wc2.1_30s_elev.tif") %>%
-#   resample(ref.raster) %>%
-#   crop(vect(e)) %>%
-#   mask(vect(e), inverse = FALSE) 
-
 
 par(mfrow = c(1,1))
 plot(mask(empty.sdm, clamp(ini.dist.r,
@@ -531,7 +529,7 @@ plot(mask(empty.sdm, clamp(ini.dist.r,
      pax = list(retro = TRUE,
                 cex.axis = 2),
      legend = FALSE)
-plot(mask(empty.sdm, clamp(out[[4]][[5]],
+plot(mask(empty.sdm, clamp(out[[4]][[length(names(out[[4]]))]],
                            lower = 1, 
                            upper = 1,
                            values = FALSE),

@@ -319,8 +319,6 @@ ini.nodes <- ini.nodes$ID
 
 ### run function ---------------------------------------------------------------
 ext(ref.dist.r) == ext(empty.r)
-ext(ref.raster) == ext(empty.r)
-
 
 ini.nodes <-  ini.nodes
 spread.val <- 1000

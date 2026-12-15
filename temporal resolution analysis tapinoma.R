@@ -35,9 +35,7 @@ points(F.2025.150km.radius ~ time.step,
      xlim = c(0,n.time.steps),
       col = "orange")
 
-
 par(mfrow = c(1,2))
-
 
 # network not allowed ====
 for(n.r in 1:(nrow(no.net)/n.time.steps)) {
@@ -304,7 +302,7 @@ plot(x = mean(summary.output$F.2013.10km.ts),
      col = "#332288",
      pch = 19,
      lwd = 2,
-     ylim = c(0,.2),
+     ylim = c(0,1),
      xlim = c(0, n.time.steps + 10),
      main = "with network",
      ylab = "F-score",
@@ -377,7 +375,7 @@ plot(x = mean(summary.output$F.2013.150km.radius.ts),
      col = "#88CCEE",
      pch = 19,
      lwd = 2,
-     ylim = c(0,.2),
+     ylim = c(0,1),
      xlim = c(0, n.time.steps + 10),
      main = "with network",
      ylab = "F-score",
