@@ -2,52 +2,34 @@
 
 #
 #
-
-#
-#
 #
 ### define input ---------------------------------------------------------------
-empty.r <- gbm.r 
-empty.r[!is.na(empty.r)] <- 0 # create empty raster with no connections or anything
+# taken from "spread simulation tapinoma" script
 
-ini.dist.r <- empty.r %>% 
-  terra::mask(vect(st_buffer(myo.coy.xy.ini, 10000)),
-              updatevalue = 1,
-              inverse = TRUE)
-
-ref.dist.r <- ini.dist.r %>% # used as reference to calculate the accuracy of the dispersal()-output.
-  terra::mask(vect(st_buffer(myo.coy.xy, 10000)),
-              updatevalue = 1,
-              inverse = TRUE) 
-
-nodes$occ <- terra::extract(ini.dist.r, vect(nodes))[,2]
-ini.nodes <- nodes %>% 
-  dplyr::filter(occ == 1)
-ini.nodes <- ini.nodes$ID
 #
 #
 #
-
 
 ## parameter estimation --------------------------------------------------------
 parameters <- tidyr::crossing(
-  net.spread = c(TRUE, FALSE), 
-  spread.val = c(1), # , 1.5, 2
-  thresh.disp.factor = c(.05,.5,.95), #0.5, 0.75, 1
-  transformation = c("power.1"), # , "power.2", "power.3"
+  net.spread = c(TRUE, FALSE),
+  spread.val = c(1000, 1500, 2000), 
+  thresh.disp.factor = c(.1,.5,.9), 
+  transformation = c("power.1", "power.1.5", "power.2"),
   min.tr.quantile = c(.05,.5,.95),
   max.dist.quantile = c(.05,.5,.95),
-  time.steps = c(15)
+  time.steps = c(20)
 )
+
 gc()
 
 start.time <- Sys.time()
-for(i.p in 1:nrow(parameters)){
+for(i.p in 255:nrow(parameters)){
   print(paste("i.p:", i.p))
   spread.val <- parameters[i.p,]$spread.val
   thresh.disp.factor <- parameters[i.p,]$thresh.disp.factor
   time.steps <- parameters[i.p,]$time.steps
-  min.tr <- quantile(traffic, 
+  min.tr <- quantile(traffic,
                      probs = c(parameters[i.p,]$min.tr.quantile), na.rm = TRUE)[[1]]
   max.dist <- quantile(distances, 
                        probs = c(parameters[i.p,]$max.dist.quantile), na.rm = TRUE)[[1]]
@@ -58,27 +40,25 @@ for(i.p in 1:nrow(parameters)){
     land.spread = TRUE,
     net.spread = parameters[i.p,]$net.spread,
     
-    dist.ini = myo.coy.xy.ini,
     spread.val = spread.val,
     thresh.disp.factor = thresh.disp.factor, 
+    time.steps = time.steps,
+    dist.ini = tap.mag.ini,
     ini.nodes = ini.nodes,
-    
-    ref.raster = empty.r,
-    result.r = empty.r,
     gbm.r.inv = gbm.r.inv,
     name.gbm.r.inv = parameters[i.p,]$transformation,
     
-    time.steps = parameters[i.p, ]$time.steps,
+    ref.raster = empty.r,
+    result.r = empty.r,
     ref.dist.r = ref.dist.r,
     
+    plot.result = TRUE,
     sample.nodes.from.raster = TRUE,
     
     unsuitability.mask = mask,
-    #acc.vect = acc.vect,
     min.tr = min.tr,
     max.dist = max.dist,
     
-    plot.result = TRUE,
     cores = 15
   )
   
@@ -90,6 +70,10 @@ for(i.p in 1:nrow(parameters)){
     
     optim.output <- out$accuracies
     
+    write.csv(optim.output,
+              "C:/Users/JLU-SU/Nextcloud/Predictive Aliens/data/simulation output/tapinoma magnum/temporal.parameter.estimation.csv",
+              row.names = FALSE)
+    
   } else {
     out$accuracies$min.tr.quantile <- parameters[i.p,]$min.tr.quantile
     out$accuracies$transformation <- parameters[i.p,]$transformation
@@ -99,11 +83,11 @@ for(i.p in 1:nrow(parameters)){
     optim.output <- bind_rows(optim.output, out$accuracies)
     
   }
+  
+  write.csv(optim.output,
+            "C:/Users/JLU-SU/Nextcloud/Predictive Aliens/data/simulation output/tapinoma magnum/temporal.parameter.estimation.csv",
+            row.names = FALSE)
 }
 
 finish <- Sys.time()
 finish - start.time
-
-write.csv(optim.output, 
-          "C:/Users/JLU-SU/Nextcloud/Predictive Aliens/data/simulation output/myocastor coypus/10.06.2026.parameter estimation.csv",
-          row.names = FALSE)

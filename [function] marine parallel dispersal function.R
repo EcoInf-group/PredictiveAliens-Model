@@ -1,5 +1,9 @@
-par.dispersal <- function(land.spread = TRUE, # logical, is spread through the landscape allowed?
+mar.par.dispersal <- function(land.spread = TRUE, # logical, is spread through the landscape allowed?
                           net.spread = FALSE, # logical, is spread through the network allowed?
+                          planktonic = FALSE, # logical, use currents or not?
+                          
+                          ini.hexagon.IDs = NULL,
+                          connectivity.threshold = 0.5,
                           
                           dist.ini, # initial distribution coordinates from where the species spreads through the landscape
                           spread.val = 1, # how far can the species spread in gridprocess::rawspread?
@@ -22,13 +26,15 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
                           sample.nodes.from.raster = TRUE, # if TRUE urban areas which are within occupied areas in the landscape raster will be treated as 
                           # occupied and can serve as starting point in the traffic network. this allows a species to enter the traffic network from the landscape.
                           
-                          unsuitability.mask = NULL, # if provided then every cell which is provided will be set to unoccupied at end of each time step. can be used
+                          unsuitability.mask, # if provided then every cell which is provided will be set to unoccupied at end of each time step. can be used
                           # to make sure that unsuitable cells will not become occupied. they might still be crossed though.
                           
                           acc.vect = NULL, # accuracy vector; area inside which the accuracy will be calculated.
                           agg.acc.fact = 1, # integer, defines how much the output is be aggregated (terra::aggregate()) before calculation of accuracy (too avoid overly fine-scaled output and accuracy calculations).
                           min.tr = 0, # traffic network: minimum traffic volume that paths must have to be used at all.
-                          max.dist = 500000, # traffic network: maximum length of paths in the traffic network (longer distances than this value will not be traveled).
+                          #max.dist = 500000, # traffic network: maximum length of paths in the traffic network (longer distances than this value will not be traveled).
+                          
+                          links = NULL, # network
                           
                           plot.result = TRUE, # provides output raster if TRUE.
                           
@@ -41,9 +47,9 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
   
   thresh.disp = spread.val * thresh.disp.factor # the threshold which has to be reached with the provided movement budget. depends on budget, resistance and distance to starting point.
   
-  eu.links <- eu.links %>% # filter for all paths which are connected with the chosen start.node
-    dplyr::filter(predicted >= min.tr) %>% # filter all paths that have at least the given traffic volume
-    dplyr::filter(length <= max.dist) # filter all paths which are up to the max.dist length
+  links <- links %>% # filter for all paths which are connected with the chosen start.node
+    dplyr::filter(risk >= min.tr) #%>% # filter all paths that have at least the given traffic volume
+    #dplyr::filter(dist <= max.dist) # filter all paths which are up to the max.dist length
   
   if(agg.acc.fact != 1){
     ref.dist.r.agg <- aggregate(ref.dist.r, agg.acc.fact, fun = "mean", na.rm = TRUE) # aggregate the reference raster to avoid being overly fine-scaled
@@ -54,9 +60,9 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
   
   if(!is.null(acc.vect)){
     ref.dist.r.agg <- terra::mask(ref.dist.r.agg, vect(acc.vect))
-  } else{}
+  } 
   
-  if(cores > 1) {
+  if(cores > 1 & land.spread == TRUE) {
     mirai::daemons(cores)
     gbm.r.inv = mori::share(gbm.r.inv)
     spread.val = mori::share(spread.val)
@@ -74,6 +80,9 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
     # we need one condensed function fo pass on to future_map():
     
   }
+  
+  ini.hexagonCells <- hexagonCells %>% 
+    dplyr::filter(ID %in% ini.hexagon.IDs)
   
   for(t.s in 1:time.steps){ # iterate over time-steps
     # start spread through landscape:
@@ -107,7 +116,8 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
         if(i == 1){spread.m <- rawspread(x = gbm.r.inv[[1]],
                                          spread.value = spread.val,
                                          row = id.ini[i,1],
-                                         col = id.ini[i,2]#,
+                                         col = id.ini[i,2],
+                                         square = FALSE#,
                                          #sd = sd # sd = bandwidth, not used here. "In the standard Gaussian kernel, the “bandwidth” which controls the spread of the kernel is equal to one standard deviation and accounts for 39% of the kernel volume." from: doi:10.1007/s10980-018-0653-9 
         )}else{
           spread.m.c <- rawspread(
@@ -159,12 +169,7 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
       #
       #
       #
-      # here the boundaries of the invaded areas are determined so that in a consecutive step, spread is only from here onwards to avoid that the function unnecessarily calculates spread from center areas again.
-      dist.r <- result.r
-      dist.r[is.na(dist.r)] <- 0 # sets the NA cells to 0 so that terra::boundaries can find the edges of the occupied patches below, otherwise it also identifies german border as edge (identifes all class differences between c(NA, 0, 1))
-      b <- boundaries(dist.r, classes = TRUE, inner = FALSE)
-      b.c <- cells(b, 1)[[1]] # identify boundary cells
-      id.ini.update <- rowColFromCell(ref.raster, b.c) # in matrix: x,y ; lon, lat without resetting
+
       #
       #
       #
@@ -177,6 +182,81 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
     #
     #
     #
+    # dispersal via currents:
+    
+    if(planktonic == TRUE){
+      if(t.s == 1) {
+        pairwiseConnectivity <- getPairwiseConnectivity(connectivityEvents = connectivityEvents,
+                                                        hexagonIDFrom = as.list(ini.hexagon.IDs), # can be source region
+                                                        hexagonIDTo = as.list(hexagonCells$ID), # can be target region
+                                                        connType = "Forward",
+                                                        value = "Probability", # 0 to 1.
+                                                        steppingStone = FALSE,
+                                                        parallelCores = cores)
+      } else {
+        pairwiseConnectivity <- getPairwiseConnectivity(connectivityEvents = connectivityEvents,
+                                                        hexagonIDFrom = as.list(updated.hexagon.IDs), # can be source region, consecutive IDs
+                                                        hexagonIDTo = as.list(hexagonCells$ID), # can be target region
+                                                        connType = "Forward",
+                                                        value = "Probability", # 0 to 1.
+                                                        steppingStone = FALSE,
+                                                        parallelCores = cores)
+      }
+      
+      target.ID <- pairwiseConnectivity$connectivityPairs %>% 
+        dplyr::filter(Value >= connectivity.threshold)
+      
+      target.hexagonCells <- hexagonCells %>% 
+        dplyr::filter(ID %in% target.ID$To)
+      
+      if(t.s == 1){
+        occ.hex.IDs <- unique(c(ini.hexagon.IDs, target.hexagonCells$ID))
+        updated.hexagon.IDs <- target.hexagonCells$ID
+        } else {
+          updated.hexagon.IDs <- target.hexagonCells$ID
+          occ.hex.IDs <- unique(c(occ.hex.IDs, updated.hexagon.IDs))
+        }
+      
+
+      
+      if(land.spread == TRUE){
+        result.r <- terra::mask(result.r, vect(dplyr::filter(hexagonCells, ID %in% target.hexagonCells$ID)),
+                                updatevalue = 1,
+                                inverse = TRUE)
+      } else {
+        if(t.s == 1){ # all reached raster-cells are marked as such in the final result.r. this is updated at the end of each landscape spread iteration.
+          result.r <- terra::mask(result.r, vect(dplyr::filter(hexagonCells, ID %in% unlist(unique(ini.hexagon.IDs)))),
+                                  updatevalue = 1,
+                                  inverse = TRUE)
+          result.r <- terra::mask(result.r, vect(dplyr::filter(hexagonCells, ID %in% target.hexagonCells$ID)),
+                                  updatevalue = 1,
+                                  inverse = TRUE)
+          
+        } else {
+          result.r <- terra::mask(result.r, vect(dplyr::filter(hexagonCells, ID %in% target.hexagonCells$ID)),
+                                  updatevalue = 1,
+                                  inverse = TRUE)
+        }
+      }
+
+    }
+    
+    
+    #MOVED HERE FROM LAND.SPREAD SECTION:
+    #here the boundaries of the invaded areas are determined so that in a consecutive step, spread is only from here onwards to avoid that the function unnecessarily calculates spread from center areas again.
+    if(land.spread == TRUE){
+      dist.r <- result.r
+      dist.r[is.na(dist.r)] <- 0 # sets the NA cells to 0 so that terra::boundaries can find the edges of the occupied patches below, otherwise it also identifies german border as edge (identifes all class differences between c(NA, 0, 1))
+      b <- boundaries(dist.r, classes = FALSE, inner = TRUE)
+      b.c <- cells(b, 1)[[1]] # identify boundary cells
+      id.ini.update <- rowColFromCell(ref.raster, b.c) # in matrix: x,y ; lon, lat without resetting
+    }
+
+    
+    
+    #
+    #
+    #
     # start dispersal through the traffic network:
     if(net.spread == TRUE) { # net.spread = spread through traffic network (i.e. IDs of urban areas and the traffic flows between each pair)
       # start network spread:
@@ -185,19 +265,23 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
       
       for(s.n in 1:length(ini.nodes)){ # loop over all ini.nodes
         start.node <- ini.nodes[s.n] # select the starting node of ini.nodes (s.n obviously has to be in starting.points table)
-        dest.eu.links <- eu.links %>%
+        dest.links <- links %>%
           dplyr::filter(o.ID == start.node) # filter for all paths which start at the start.node
         
         dest.nodes <- nodes %>%
           dplyr::filter(ID %in%
-                          dest.eu.links$d.ID) # identify all nodes which are connected to start.node via the paths (i.e. via dest.eu.links).
+                          dest.links$d.ID) # identify all nodes which are connected to start.node via the paths (i.e. via dest.eu.links).
         
         #updated.ua.i <- dest.nodes$ID
-        if(s.n == 1) {updated.ua.i <- dest.nodes$ID} else {updated.ua.i <- unique(c(updated.ua.i, dest.nodes$ID))}
-        
-        #
-        #
-        #
+        if(s.n == 1) {updated.ua.i <- dest.nodes$ID
+        } else {
+          updated.ua.i <- unique(c(updated.ua.i, dest.nodes$ID))}
+        }
+      
+      #
+      #
+      #
+      if(land.spread == TRUE){
         # result generation for consecutive steps:
         # put into if statement above to use only if t.s > 1 to check if optim can better deal with it then
         id.ini.update <- rbind(id.ini.update, # these are used in consecutive landspread.
@@ -207,7 +291,14 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
         #
         #
         #
-        
+        if(t.s == time.steps){
+          result.r[id.ini.update] <- 1
+        }
+      } else {
+        id.ini.update <- rowColFromCell(ref.raster, cellFromXY(
+          ref.raster, st_coordinates(dplyr::filter(nodes, ID %in% updated.ua.i))
+        ))
+        result.r[id.ini.update] <- 1
       }
       
       
@@ -222,12 +313,26 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
                                    is.occupied = terra::extract(result.r, vect(nodes), ID = FALSE)[[1]])
         additional.nodes <- additional.nodes[which(additional.nodes[, 2] > 0), ]
         updated.ua.i <- sort(unique(c(updated.ua.i, additional.nodes$ID)))
-        id.ini.update <- rbind(id.ini.update, rowColFromCell(ref.raster, cellFromXY(
-          ref.raster, st_coordinates(dplyr::filter(nodes, ID %in% updated.ua.i))
-        )))
+        if(land.spread == TRUE){
+          id.ini.update <- rbind(id.ini.update, rowColFromCell(ref.raster, cellFromXY( 
+            ref.raster, st_coordinates(dplyr::filter(nodes, ID %in% updated.ua.i))
+          )))
+        }
         
-      } else {
-      }
+        if(planktonic == TRUE){
+          # get ports which lie within the occupied hexagons:
+          add.pl.nodes <- st_intersection(nodes, target.hexagonCells) 
+          updated.ua.i <- sort(unique(c(updated.ua.i, additional.nodes$ID, add.pl.nodes$ID)))
+          # get hexagons which are reached via ports:
+          
+          add.port.hex <- st_intersection(hexagonCells, dplyr::filter(port.links, PortID %in% updated.ua.i)) 
+          
+          updated.hexagon.IDs <- unique(c(updated.hexagon.IDs, add.port.hex$ID))
+          occ.hex.IDs <- unique(c(occ.hex.IDs, updated.hexagon.IDs))
+        }
+
+        
+      } 
       
       if(length(updated.ua.i) == 0){updated.ua.i <- ini.nodes} else {}
     } else {updated.ua.i <- ini.nodes} # end of if net.spread == TRUE
@@ -244,7 +349,7 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
     # optional: mask output with unsuitability mask (i.e. set cells with given IDs to 0)
     if(!is.null(unsuitability.mask)){ # if there is an unsuitability mask provided all the cells which have a habitat suitability below a certain threshold are set to unoccupied at the end of each iteration. this way, a species might cross an unsuitable habitat but it can not establich there an each population will be deleted at the end of each time.step.
       result.r[mask] <- 0 # the unsuitability mask has IDs of each cells which were determined as being unsuitable (making an unsuitability mask is a preparatory step and not part of this function).
-    } else {}
+    } 
     #
     #
     #
@@ -301,7 +406,7 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
                               initiation = initiation,
                               agg.acc.fact = agg.acc.fact, 
                               min.tr = min.tr, 
-                              max.dist = max.dist,
+                              #max.dist = max.dist,
                               land.spread = land.spread,
                               net.spread = net.spread,
                               min.tr.quantile = min.tr,
@@ -315,7 +420,7 @@ par.dispersal <- function(land.spread = TRUE, # logical, is spread through the l
                                      initiation = initiation,
                                      agg.acc.fact = agg.acc.fact, 
                                      min.tr = min.tr, 
-                                     max.dist = max.dist,
+                                     #max.dist = max.dist,
                                      land.spread = land.spread,
                                      net.spread = net.spread,
                                      min.tr.quantile = min.tr,
